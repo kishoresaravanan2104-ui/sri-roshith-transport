@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output (regenerate with: npm run build)
+dist/
+client/dist/
+
+# Local database (recreated + seeded automatically on first run)
+server/data/*.db
+server/data/*.db-wal
+server/data/*.db-shm
+
+# Environment / secrets
+.env
+.env.local
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# TypeScript incremental build info
+client/tsconfig.tsbuildinfo

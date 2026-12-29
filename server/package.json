@@ -1,0 +1,17 @@
+{
+  "name": "srt-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "start": "node --experimental-sqlite index.js",
+    "dev": "node --watch --experimental-sqlite index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "pdfkit": "^0.21.0",
+    "sri-roshith-transport": "file:.."
+  }
+}

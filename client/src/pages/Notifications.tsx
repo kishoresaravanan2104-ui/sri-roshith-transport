@@ -1,0 +1,91 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { api } from "../api";
+import { Btn, Card, Empty, PageHead, Spinner, inputCls, useToast } from "../components/ui";
+import { fmtDateTime } from "../utils";
+import { Bell, BellRing, CalendarClock, ClipboardList, CreditCard, Route as RouteIcon, CheckCheck, Search, Wrench, Info } from "lucide-react";
+
+const ICONS: Record<string, any> = {
+  booking: ClipboardList, trip: RouteIcon, payment: CreditCard, expiry: CalendarClock,
+  maintenance: Wrench, info: Info,
+};
+
+export default function NotificationsPage() {
+  const toast = useToast();
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState("");
+  const [q, setQ] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try { setItems(await api.get("/api/notifications")); }
+    catch (e: any) { toast(e.message, "error"); } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function markRead(id: number) {
+    try { await api.put(`/api/notifications/${id}/read`, {}); setItems((p) => p.map((n) => n.id === id ? { ...n, is_read: true } : n)); }
+    catch (e: any) { toast(e.message, "error"); }
+  }
+  async function markAll() {
+    try { await api.put("/api/notifications/read-all", {}); setItems((p) => p.map((n) => ({ ...n, is_read: true }))); toast("All notifications marked as read."); }
+    catch (e: any) { toast(e.message, "error"); }
+  }
+
+  const needle = q.trim().toLowerCase();
+  const shown = items.filter((n) =>
+    (!filter || n.type === filter) &&
+    (!needle || `${n.title} ${n.message} ${n.type}`.toLowerCase().includes(needle))
+  );
+  const unread = items.filter((n) => !n.is_read).length;
+
+  return (
+    <div className="anim-fade">
+      <PageHead title="Notifications" sub={`Booking alerts, trip updates, payment reminders, document & licence expiries, service reminders.`}
+        actions={
+          <>
+            <div className="relative">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input className={inputCls + " w-56 pl-9"} placeholder="Search notifications…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search notifications" />
+            </div>
+            <Btn variant="outline" onClick={markAll} disabled={!unread}><CheckCheck size={15} /> Mark all read ({unread})</Btn>
+          </>
+        } />
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        {[["", "All"], ["booking", "Bookings"], ["trip", "Trips"], ["payment", "Payments"], ["expiry", "Document Expiry"], ["maintenance", "Maintenance"]].map(([v, l]) => (
+          <button key={v} onClick={() => setFilter(v)} className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${filter === v ? "bg-[#0A1F44] text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{l}</button>
+        ))}
+      </div>
+
+      {loading ? <Spinner /> : shown.length === 0 ? (
+        needle || filter ? (
+          <Empty icon={Search} title="No notifications found" sub={`Nothing matches ${needle ? `“${q.trim()}”` : "this filter"}. Clear the search above or choose a different filter.`} />
+        ) : (
+          <Empty icon={Bell} title="No notifications" sub="New bookings, payments, trip updates and expiry alerts will appear here automatically." />
+        )
+      ) : (
+        <>
+          {(needle || filter) && <p className="mb-3 text-xs font-semibold text-slate-400">Showing {shown.length} of {items.length} notifications{needle ? ` for “${q.trim()}”` : ""}</p>}
+          <div className="space-y-2.5">
+          {shown.map((n: any) => {
+            const Icon = ICONS[n.type] || BellRing;
+            return (
+              <Card key={n.id} className={`flex items-start gap-3 p-4 transition ${n.is_read ? "" : "border-orange-200 bg-orange-50/50"}`}>
+                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${n.is_read ? "bg-slate-100 text-slate-500" : "bg-[#0A1F44] text-orange-400"}`}><Icon size={18} /></div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-[#0A1F44]">{n.title} {!n.is_read && <span className="ml-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-black text-white">NEW</span>}</p>
+                  <p className="text-sm text-slate-600">{n.message}</p>
+                  <p className="mt-0.5 text-xs text-slate-400">{fmtDateTime(n.created_at)} • {n.type}</p>
+                </div>
+                {!n.is_read && <Btn variant="ghost" size="sm" onClick={() => markRead(n.id)}>Mark read</Btn>}
+              </Card>
+            );
+          })}
+          </div>
+        </>
+      )}
+      <p className="mt-5 text-xs text-slate-400">Delivery channels (Email / SMS / WhatsApp) are configurable in Settings via webhook. In-app notifications above are always generated by the system rules.</p>
+    </div>
+  );
+}
